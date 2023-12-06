@@ -26,15 +26,17 @@ However, this page expose a parameter `UnvalidatedFileName` which can be used to
 
 ![New image of danger sign displayed](https://github.com/alexwaibel/vulnerable-aspnetcore-webapp/assets/7026879/3fa21324-8ba2-4ac7-9962-bd380fee76e5)
 
-This alone is fine, the web root is intended to be public, but this file name is blindly combined with a known file path using [Path.Combine](https://learn.microsoft.com/en-us/dotnet/api/system.io.path.combine?view=net-8.0), which is a common source of directory traversal attacks.
+This alone is fine, the web root is intended to be public, but this file name is blindly combined with a known file path using [Path.Combine](https://learn.microsoft.com/en-us/dotnet/api/system.io.path.combine?view=net-8.0), which is a common source of directory traversal attacks. You can add a relative path to the file name and access any file on the host. 
 
 ```csharp
 return FetchImageDataURLFromPath(Path.Combine([System.IO.Directory.GetCurrentDirectory(), "wwwroot", "images", fileName]));
 ```
 
-This example also highlights that any models using [model binding on GET requests](https://learn.microsoft.com/en-us/aspnet/core/mvc/models/model-binding?view=aspnetcore-8.0#model-binding-for-http-get-requests) become a vector for user input. You can pass relative paths to this API and access any file on the host. Try `/ImagePreview?UnvalidatedFileName=../../.gitignore` for example and you should see the contents of this project's `.gitignore`.
+Try `/ImagePreview?UnvalidatedFileName=../../.gitignore` for example and you should see the contents of this project's `.gitignore`.
 
 ![.gitignore file contents shown decoded in Burp Suite proxy view](https://github.com/alexwaibel/vulnerable-aspnetcore-webapp/assets/7026879/6eaddd6e-91bf-47c8-973a-d8feff95af54)
+
+This example also highlights that properties using [model binding on GET requests](https://learn.microsoft.com/en-us/aspnet/core/mvc/models/model-binding?view=aspnetcore-8.0#model-binding-for-http-get-requests) become a vector for user input and must be validated.
 
 ## Mitigation
 If possible, it is best to avoid passing user-supplied strings to filesystem APIs. First, consider if you can rewrite your feature in a safer way. If passing user-supplied strings to a filesystem API can't be avoided, it's recommended to both:
