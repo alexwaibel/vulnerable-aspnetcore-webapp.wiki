@@ -4,3 +4,34 @@ Directory traversal (aka path traversal) vulnerabilities occur where improperly 
 # Useful Resources
 - [PortSwigger write-up](https://portswigger.net/web-security/file-path-traversal)
 - [Security considerations](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/static-files?view=aspnetcore-8.0#security-considerations-for-static-files) when serving static files in .NET
+
+# Write-up
+Once you've started the application, navigate to the `/ImagePreview` endpoint. Here you'll see an image preview.
+
+## Good example
+The image shown is not itself vulnerable to path traversal attacks. It serves the image using a hard-coded path to a file in the web root
+
+```cshtml
+<img src="~/images/hardhat.jpg" class="img-fluid" alt="Protective equipment" />
+```
+
+Which has been enabled using the [UseStaticFiles](https://learn.microsoft.com/en-us/dotnet/api/microsoft.aspnetcore.builder.staticfileextensions.usestaticfiles) method in Program.cs.
+
+```csharp
+app.UseStaticFiles();
+```
+
+## Bad examples
+However, this page expose a parameter `UnvalidatedFileName` which can be used to specify another file name. Try `/ImagePreview?UnvalidatedFileName=danger.jpg` for example and you should see another image from the web root.
+
+![New image of danger sign displayed](https://github.com/alexwaibel/vulnerable-aspnetcore-webapp/assets/7026879/3fa21324-8ba2-4ac7-9962-bd380fee76e5)
+
+This alone is fine, the web root is intended to be public, but this file name is blindly combined with a known file path using [Path.Combine](https://learn.microsoft.com/en-us/dotnet/api/system.io.path.combine?view=net-8.0), which is a common source of directory traversal attacks.
+
+```csharp
+return FetchImageDataURLFromPath(Path.Combine([System.IO.Directory.GetCurrentDirectory(), "wwwroot", "images", fileName]));
+```
+
+This example also highlights that any models using [model binding on GET requests](https://learn.microsoft.com/en-us/aspnet/core/mvc/models/model-binding?view=aspnetcore-8.0#model-binding-for-http-get-requests) become a vector for user input. You can pass relative paths to this API and access any file on the host. Try `/ImagePreview?UnvalidatedFileName=../../.gitignore` for example and you should see the contents of this project's `.gitignore`.
+
+![.gitignore file contents shown decoded in Burp Suite proxy view](https://github.com/alexwaibel/vulnerable-aspnetcore-webapp/assets/7026879/6eaddd6e-91bf-47c8-973a-d8feff95af54)
