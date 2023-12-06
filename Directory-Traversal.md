@@ -46,6 +46,7 @@ If possible, it is best to avoid passing user-supplied strings to filesystem API
     - In .NET [Path.GetInvalidFileNameChars](https://learn.microsoft.com/en-us/dotnet/api/system.io.path.getinvalidpathchars?view=net-8.0) will attempt to identify invalid path characters, but as the remark section states the set of dangerous characters can very widely by file system.
 - Combine the validated user input string with the filename input using a filesystem API, and then verify the result path matches your expectation.
 
+### Validate against allow-list
 The application exposes a parameter `AllowlistedFileName` which mitigates these path traversals by comparing the input to an allow-list and only permitting known good values. For instance you may request `/ImagePreview?AllowlistedFileName=hardhat.jpg`
 
 ![Duplicate hard had photo shown](https://github.com/alexwaibel/vulnerable-aspnetcore-webapp/assets/7026879/d98d34ae-feb6-4b3b-81c8-7f5ac2eb9627)
@@ -53,3 +54,14 @@ The application exposes a parameter `AllowlistedFileName` which mitigates these 
 But there is no data returned if you request `/ImagePreview?AllowlistedFileName=danger.jpg` or `/ImagePreview?AllowlistedFileName=../../.gitignore`
 
 ![image](https://github.com/alexwaibel/vulnerable-aspnetcore-webapp/assets/7026879/1c1fb98a-5658-4469-bb90-2210bf142e81)
+
+### Path and extension validation
+The application also exposes a `FileName` parameter on this route, which uses simple filesystem APIs to try to remove path characters and validate the extension and path are as expected. This catches and prevents many traversal strings, but it may still be possible for a cleverly encoded payload to slip through.
+
+```csharp
+var sanitizedFileName = Path.GetFileName(fileName);
+var expectedPath = Path.Combine([System.IO.Directory.GetCurrentDirectory(), "wwwroot", "images"]);
+var expectedExtension = ".jpg";
+var fullPath = Path.Combine(expectedPath, sanitizedFileName);
+return Path.GetDirectoryName(fullPath) == expectedPath && Path.GetExtension(fullPath) == expectedExtension ? FetchImageDataURLFromPath(fullPath) : "";
+```
